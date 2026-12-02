@@ -27,5 +27,9 @@
 | TRAP-50 | 通道量纲变更不应改变融合排名 | `src/brewrescue/parts_recall/service.py` | `tests/test_parts_recall.py::TestRetrieval::test_fusion_scale_invariance` |
 | TRAP-53 | 加入其他候选不改变已存在候选的信号 | `src/brewrescue/technician_load/service.py` | `tests/test_technician_load.py::TestSignal::test_candidate_invariance_in_mixed_batch` |
 | TRAP-54 | 修改字典后下游不复用上一份索引 | `src/brewrescue/parts_recall/service.py` | `tests/test_parts_recall.py::TestRetrieval::test_upstream_dictionary_replacement` |
+| TRAP-55 | 理由必须逐字对应当前激活版本原文 | `src/brewrescue/parts_recall/evidence.py` | `tests/test_parts_recall.py::TestExplanation::test_every_quote_is_verbatim_slice_of_active_row` |
+| TRAP-56 | 弱相关通道被铺开成入选理由 | `src/brewrescue/parts_recall/evidence.py` | `tests/test_parts_recall.py::TestExplanation::test_weak_channel_is_quarantined_while_record_survives` |
+| TRAP-57 | 停办或改版后旧证据仍被引用 | `src/brewrescue/parts_recall/evidence.py` | `tests/test_parts_recall.py::TestExplanation::test_revision_change_invalidates_old_quotes` |
+| TRAP-58 | 不同路径分值尺度变化改变最终先后 | `src/brewrescue/parts_recall/rank_fusion.py` | `tests/test_parts_recall.py::TestExplanation::test_rescaled_channels_keep_order_and_citation` |
 
 发布安装同一个版本的索引、信号、限制与排序策略。服务以一次读取获得内容和实时限制，每张回执记录使用的版本与激活代际。

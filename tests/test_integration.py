@@ -19,6 +19,30 @@ class TestEntryPoint(Base):
         self.assertNotIn('private', [item['key'] for item in result['decision']['items']])
         self.assertTrue(result['previous']['items'])
 
+    def test_ordered_quotes_follow_current_active_version(self):
+        self.publish()
+        first = self.desk.find(QUERY)
+        row = self.desk.catalog.read().rows['first']
+        item = [x for x in first['items'] if x['key'] == 'first'][0]
+        self.assertTrue(item['explanations'])
+        for quote in item['explanations']:
+            self.assertEqual(quote['version'], first['version'])
+            self.assertEqual(quote['revision'], row['revision'])
+            self.assertNotEqual(quote['quote'], '')
+        self.assertEqual([q['rank'] for q in item['explanations']],
+                         sorted(q['rank'] for q in item['explanations']))
+
+        revised = dict(next(r for r in REGISTRY['records'] if r['key'] == 'first'))
+        revised.update(revision=2, title='循环泵上门检查', tags=['循环泵'])
+        self.desk.catalog.promote({'expected_epoch': 1, 'records': [revised]})
+        second = self.desk.find(QUERY)
+        updated = self.desk.catalog.read().rows['first']
+        self.assertEqual(updated['revision'], 2)
+        fresh = [x for x in second['items'] if x['key'] == 'first'][0]
+        stale = {q['quote'] for q in item['explanations']}
+        self.assertEqual({q['quote'] for q in fresh['explanations']} - {'急修'}, set())
+        self.assertTrue(stale - {q['quote'] for q in fresh['explanations']})
+
     def test_http_same_state_then_reopen(self):
         with Server(('127.0.0.1', 0), self.home) as server:
             runner = threading.Thread(target=server.serve_forever, kwargs={'poll_interval': .02})

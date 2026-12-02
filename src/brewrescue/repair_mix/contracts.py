@@ -20,7 +20,18 @@ class DisplayPolicy:
 def render(candidate):
     return {'key': candidate.key, 'title': candidate.row['title'], 'score': round(candidate.score, 7),
             'revision': candidate.row['revision'], 'group': candidate.row['group'],
-            'source': candidate.source, 'evidence': [item for item in candidate.evidence if item['type'] != 'passage']}
+            'source': candidate.source, 'evidence': [item for item in candidate.evidence if item['type'] != 'passage'],
+            'explanations': [_quotation(item, candidate.row) for item in candidate.evidence
+                             if item['type'] == 'passage' and 'quote' in item]}
+
+
+def _quotation(passage, row):
+    """Render the verbatim slice, re-checked against the active row."""
+    from ..parts_recall.evidence import verify
+    literal = verify(row, passage)
+    return {'channel': passage['channel'], 'rank': passage['rank'], 'path': passage['path'],
+            'begin': passage['begin'], 'end': passage['end'], 'quote': literal,
+            'revision': passage['revision'], 'version': passage['version'], 'primary': passage['primary']}
 
 
 def surviving(pool, policy):

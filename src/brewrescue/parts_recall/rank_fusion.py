@@ -4,6 +4,7 @@ import re
 
 from ..model import Candidate
 from .contracts import normalized
+from .evidence import explain
 
 
 def grams(value):
@@ -46,14 +47,15 @@ def test_support(ranks):
             'corroboration':sum(position<=max(4,positions[0]+2) for position in positions)}
 
 
-def finish_fusion(keys, rows, votes, trace, routes, ceiling):
+def finish_fusion(keys, rows, votes, trace, routes, ceiling, keyword, declared, version):
     result = []
     populated = [channel for channel, hits in routes.items() if hits]
     for key in keys:
         wanted = trace[key]
         explained = {'type':'channel_ranks','ranks':wanted,
                      'active_routes':len(populated),'contributors':len(wanted),**test_support(wanted)}
-        result.append(Candidate(key,rows[key],votes[key]/ceiling,(explained,),source='fusion'))
+        quotations = tuple(explain(key, rows[key], wanted, keyword, declared, version))
+        result.append(Candidate(key,rows[key],votes[key]/ceiling,(explained,*quotations),source='fusion'))
     return result
 
 
@@ -71,7 +73,7 @@ def fuse(routes, damping=20):
     return scores, contributions
 
 
-def query(index, rows, request):
+def query(index, rows, request, version=None):
     query_text = normalized(request.query)
     keyword = index['aliases'].get(query_text, query_text)
     probe = grams(keyword)
@@ -88,4 +90,4 @@ def query(index, rows, request):
     votes, detail = fuse(routes)
     ceiling = len(routes) / 21
     keys = sorted(votes, key=lambda key: (-votes[key], key))[:index['cutoff']*3]
-    return finish_fusion(keys, rows, votes, detail, routes, ceiling)
+    return finish_fusion(keys, rows, votes, detail, routes, ceiling, keyword, declared, version)

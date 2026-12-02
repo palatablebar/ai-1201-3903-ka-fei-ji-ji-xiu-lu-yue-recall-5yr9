@@ -101,4 +101,6 @@ class Desk:
         stop = integer(instruction.get('end'),'end',start+1,len(article))
         if self.catalog.read().epoch != publication.epoch:
             raise Conflict('CATALOG_MOVED_DURING_REQUEST')
-        return dict(version=publication.version,document=entry,revision=expected,quote=article[start:stop])
+        from .parts_recall.evidence import document_citation
+        quote = document_citation(resource, ['body'], start, stop)
+        return dict(version=publication.version, document=entry, revision=expected, quote=quote)

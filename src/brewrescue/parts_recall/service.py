@@ -10,7 +10,7 @@ def compile_index(rows, rules, previous, changed):
 def retrieve(snapshot, request):
     if not snapshot.rows:
         return []
-    return query(snapshot.index, snapshot.rows, request)
+    return query(snapshot.index, snapshot.rows, request, snapshot.version)
 
 
 def inspect_query(snapshot, request):

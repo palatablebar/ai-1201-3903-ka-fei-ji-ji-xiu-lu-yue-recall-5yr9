@@ -1,5 +1,6 @@
 from dataclasses import replace
 
+from brewrescue.parts_recall.rank_fusion import query
 from brewrescue.parts_recall.service import compile_index, retrieve
 from brewrescue.model import ContractError, Request
 from tests.fixture import Base, QUERY, REGISTRY, SAMPLE
@@ -58,3 +59,66 @@ class TestRetrieval(Base):
         self.assertEqual(fuse(rescaled), (base,trace))
         self.assertAlmostEqual(base['a'], 1/22+1/21)
         self.assertEqual(trace['b']['links'], trace['c']['links'])
+
+
+class TestExplanation(Base):
+    def setUp(self):
+        super().setUp()
+        self.publish()
+        self.view = self.desk.catalog.read()
+        self.request = Request.parse(QUERY)
+
+    def passages(self, entry):
+        return [item for item in entry.evidence if item['type'] == 'passage']
+
+    def test_every_quote_is_verbatim_slice_of_active_row(self):
+        from brewrescue.parts_recall.evidence import resolve, verify
+        hits = retrieve(self.view, self.request)
+        self.assertTrue(hits)
+        for entry in hits:
+            quotes = self.passages(entry)
+            self.assertTrue(quotes, entry.key)
+            for quote in quotes:
+                self.assertEqual(verify(entry.row, quote), quote['quote'])
+                field = resolve(entry.row, quote['path'])
+                self.assertEqual(field[quote['begin']:quote['end']], quote['quote'])
+                self.assertEqual(quote['revision'], self.view.rows[entry.key]['revision'])
+
+    def test_quotation_is_ordered_by_deciding_rank(self):
+        for entry in retrieve(self.view, self.request):
+            ranks = [item['rank'] for item in self.passages(entry)]
+            self.assertEqual(ranks, sorted(ranks))
+            self.assertTrue(self.passages(entry)[0]['primary'])
+
+    def test_weak_channel_is_quarantined_while_record_survives(self):
+        from brewrescue.parts_recall.evidence import explain
+        row = self.view.rows['first']
+        ranks = {'facet': 1, 'tag': 2, 'title': 9}
+        passages = explain('first', row, ranks, '蒸汽阀', {'急修'}, self.view.version)
+        self.assertEqual([p['channel'] for p in passages], ['facet', 'tag'])
+        self.assertEqual(len(passages), 2)
+
+    def test_revision_change_invalidates_old_quotes(self):
+        from brewrescue.parts_recall.evidence import verify
+        old = [entry for entry in retrieve(self.view, self.request) if entry.key == 'first'][0]
+        revised = self.view.rows['first'] | {'revision': 2, 'title': '循环泵上门检查', 'tags': ['循环泵']}
+        with self.assertRaisesRegex(ContractError, 'STALE_EXPLANATION'):
+            verify(revised, self.passages(old)[0])
+
+    def test_facet_evidence_survives_revision_taught_from_active_row(self):
+        revised = self.view.rows['first'] | {'revision': 2, 'title': '循环泵上门检查', 'tags': ['循环泵']}
+        updated = replace(self.view, rows=self.view.rows | {'first': revised})
+        rebuilt = compile_index(updated.rows, updated.policy, {}, set(updated.rows))
+        hits = query(rebuilt, updated.rows, self.request, updated.version)
+        entry = [hit for hit in hits if hit.key == 'first'][0]
+        quotes = self.passages(entry)
+        self.assertEqual([p['channel'] for p in quotes], ['facet'])
+        for quote in quotes:
+            self.assertEqual(quote['quote'], '急修')
+            self.assertEqual(quote['revision'], 2)
+
+    def test_rescaled_channels_keep_order_and_citation(self):
+        from brewrescue.parts_recall.rank_fusion import fuse
+        routes = {'title': {'a': .5, 'b': .34}, 'tag': {'a': .9}, 'facet': {'a': 1.0, 'b': .5}}
+        loud = {name: {key: value*1000 for key, value in hits.items()} for name, hits in routes.items()}
+        self.assertEqual(fuse(routes), fuse(loud))
